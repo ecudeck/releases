@@ -22,28 +22,17 @@ jobs:
           Start-Process $bootstrap -ArgumentList '/silent /install' -Wait
           $env:WEBVIEW2_USER_DATA_FOLDER = "$env:RUNNER_TEMP/wv-profile"
           Start-Process $app.FullName -WorkingDirectory $app.DirectoryName
-      - name: Capture the live simulator
+      - name: Capture the Windows desktop for visual inspection
         shell: pwsh
         run: |
-          npm install --no-save --ignore-scripts playwright-core@1.55.0
-          @'
-          const { chromium } = require('playwright-core');
-          (async () => {
-            let browser;
-            for (let i=0; i<40 && !browser; i++) {
-              try { browser = await chromium.connectOverCDP('http://127.0.0.1:9222'); }
-              catch { await new Promise(resolve => setTimeout(resolve, 1000)); }
-            }
-            if (!browser) throw Error('WebView2 did not start');
-            const page = browser.contexts()[0].pages()[0];
-            await page.setViewportSize({ width: 1600, height: 900 });
-            await page.getByRole('button', {name:'Start and watch the bus'}).click();
-            await page.waitForTimeout(5000);
-            await page.screenshot({path:'ECUDeck-Windows.png'});
-            await browser.close();
-          })().catch(e => {console.error(e); process.exit(1)});
-          '@ | Set-Content capture.cjs
-          node capture.cjs
+          Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+          Start-Sleep -Seconds 8
+          Get-Process ECUDeck | Select-Object Name,MainWindowTitle,Responding
+          $bounds = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bitmap = [Drawing.Bitmap]::new($bounds.Width,$bounds.Height)
+          $graphics = [Drawing.Graphics]::FromImage($bitmap)
+          $graphics.CopyFromScreen($bounds.Location,[Drawing.Point]::Empty,$bounds.Size)
+          $bitmap.Save("$pwd/ECUDeck-Windows.png")
       - uses: actions/upload-artifact@v4
         with:
           name: ECUDeck-Windows
