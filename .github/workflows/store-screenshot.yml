@@ -3,21 +3,25 @@ on: workflow_dispatch
 permissions: {}
 jobs:
   capture:
-    runs-on: windows-11-arm
+    runs-on: windows-2022
     timeout-minutes: 10
     steps:
       - name: Start released ECUDeck
         shell: pwsh
         run: |
           $installer = "$env:RUNNER_TEMP/setup.exe"
-          Invoke-WebRequest https://github.com/ecudeck/releases/releases/download/v0.1.0/ECUDeck-0.1.0-arm64-setup.exe -OutFile $installer
-          if ((Get-FileHash $installer).Hash -ne '5d339be0aa7c787b5eb85ddf1d15e091e3753f93aca397fff2274f6517bc011d') { throw 'Installer digest mismatch' }
+          Invoke-WebRequest https://github.com/ecudeck/releases/releases/download/v0.1.0/ECUDeck-0.1.0-x64-setup.exe -OutFile $installer
+          if ((Get-FileHash $installer).Hash -ne '322a04c482f8df73fc2f517b17c1365c047af8f0b90a599a03b2f571b896dfb1') { throw 'Installer digest mismatch' }
           $dir = "$env:RUNNER_TEMP/ECUDeck"
           7z x $installer "-o$dir" -y | Out-Null
           $app = Get-ChildItem $dir -Filter *.exe -Recurse | Where-Object { $_.Name -match "ecudeck" -and $_.Name -notmatch "mcp" } | Sort-Object Length -Descending | Select-Object -First 1
           if (!$app) { Get-ChildItem $dir -Recurse -Name; throw 'Executable missing' }
           $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9222'
-          Start-Process $app.FullName
+          $bootstrap = "$env:RUNNER_TEMP/WebView2Setup.exe"
+          Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile $bootstrap
+          Start-Process $bootstrap -ArgumentList '/silent /install' -Wait
+          $env:WEBVIEW2_USER_DATA_FOLDER = "$env:RUNNER_TEMP/wv-profile"
+          Start-Process $app.FullName -WorkingDirectory $app.DirectoryName
       - name: Capture the live simulator
         shell: pwsh
         run: |
