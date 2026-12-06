@@ -33,7 +33,11 @@ jobs:
           $condition = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, 'Start and watch the bus')
           $button = $root.FindFirst([Windows.Automation.TreeScope]::Descendants,$condition)
           if (!$button) { throw 'Simulator button unavailable' }
-          $button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+          $point = $button.GetClickablePoint()
+          Add-Type -Name Mouse -Namespace Native -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x,int y); [DllImport("user32.dll")] public static extern void mouse_event(uint flags,uint x,uint y,uint data,UIntPtr extra);'
+          [Native.Mouse]::SetCursorPos([int]$point.X,[int]$point.Y)
+          [Native.Mouse]::mouse_event(2,0,0,0,[UIntPtr]::Zero)
+          [Native.Mouse]::mouse_event(4,0,0,0,[UIntPtr]::Zero)
           Start-Sleep -Seconds 5
           $bounds = [Windows.Forms.Screen]::PrimaryScreen.Bounds
           $bitmap = [Drawing.Bitmap]::new($bounds.Width,$bounds.Height)
