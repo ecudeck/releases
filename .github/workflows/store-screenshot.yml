@@ -1,0 +1,46 @@
+name: Capture ECUDeck Store screenshot
+on: workflow_dispatch
+permissions: {}
+jobs:
+  capture:
+    runs-on: windows-11-arm
+    timeout-minutes: 10
+    steps:
+      - name: Start released ECUDeck
+        shell: pwsh
+        run: |
+          $installer = "$env:RUNNER_TEMP/setup.exe"
+          Invoke-WebRequest https://github.com/ecudeck/releases/releases/download/v0.1.0/ECUDeck-0.1.0-arm64-setup.exe -OutFile $installer
+          if ((Get-FileHash $installer).Hash -ne '5d339be0aa7c787b5eb85ddf1d15e091e3753f93aca397fff2274f6517bc011d') { throw 'Installer digest mismatch' }
+          $dir = "$env:RUNNER_TEMP/ECUDeck"
+          Start-Process $installer -ArgumentList "/S /D=$dir" -Wait
+          $app = Get-ChildItem $dir -Filter ecudeck.exe -Recurse | Select-Object -First 1
+          if (!$app) { throw 'Installed executable missing' }
+          $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9222'
+          Start-Process $app.FullName
+      - name: Capture the live simulator
+        shell: pwsh
+        run: |
+          npm install --no-save --ignore-scripts playwright-core@1.55.0
+          @'
+          const { chromium } = require('playwright-core');
+          (async () => {
+            let browser;
+            for (let i=0; i<40 && !browser; i++) {
+              try { browser = await chromium.connectOverCDP('http://127.0.0.1:9222'); }
+              catch { await new Promise(resolve => setTimeout(resolve, 1000)); }
+            }
+            if (!browser) throw Error('WebView2 did not start');
+            const page = browser.contexts()[0].pages()[0];
+            await page.setViewportSize({ width: 1600, height: 900 });
+            await page.getByRole('button', {name:'Start and watch the bus'}).click();
+            await page.waitForTimeout(5000);
+            await page.screenshot({path:'ECUDeck-Windows.png'});
+            await browser.close();
+          })().catch(e => {console.error(e); process.exit(1)});
+          '@ | Set-Content capture.cjs
+          node capture.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ECUDeck-Windows
+          path: ECUDeck-Windows.png
