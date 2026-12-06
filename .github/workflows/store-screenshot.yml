@@ -13,9 +13,9 @@ jobs:
           Invoke-WebRequest https://github.com/ecudeck/releases/releases/download/v0.1.0/ECUDeck-0.1.0-arm64-setup.exe -OutFile $installer
           if ((Get-FileHash $installer).Hash -ne '5d339be0aa7c787b5eb85ddf1d15e091e3753f93aca397fff2274f6517bc011d') { throw 'Installer digest mismatch' }
           $dir = "$env:RUNNER_TEMP/ECUDeck"
-          Start-Process $installer -ArgumentList "/S /D=$dir" -Wait
-          $app = Get-ChildItem $dir -Filter ecudeck.exe -Recurse | Select-Object -First 1
-          if (!$app) { throw 'Installed executable missing' }
+          7z x $installer "-o$dir" -y | Out-Null
+          $app = Get-ChildItem $dir -Filter *.exe -Recurse | Where-Object { $_.Name -match "ecudeck" -and $_.Name -notmatch "mcp" } | Sort-Object Length -Descending | Select-Object -First 1
+          if (!$app) { Get-ChildItem $dir -Recurse -Name; throw 'Executable missing' }
           $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9222'
           Start-Process $app.FullName
       - name: Capture the live simulator
