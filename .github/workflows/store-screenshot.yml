@@ -28,6 +28,13 @@ jobs:
           Add-Type -AssemblyName System.Windows.Forms,System.Drawing
           Start-Sleep -Seconds 8
           Get-Process ECUDeck | Select-Object Name,MainWindowTitle,Responding
+          Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
+          $root = [Windows.Automation.AutomationElement]::RootElement
+          $condition = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, 'Start and watch the bus')
+          $button = $root.FindFirst([Windows.Automation.TreeScope]::Descendants,$condition)
+          if (!$button) { throw 'Simulator button unavailable' }
+          $button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+          Start-Sleep -Seconds 5
           $bounds = [Windows.Forms.Screen]::PrimaryScreen.Bounds
           $bitmap = [Drawing.Bitmap]::new($bounds.Width,$bounds.Height)
           $graphics = [Drawing.Graphics]::FromImage($bitmap)
