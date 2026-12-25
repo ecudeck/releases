@@ -1,0 +1,37 @@
+name: Verify published release
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published release tag
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - name: Verify published packages against SHA256SUMS
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir packages
+          cd packages
+          version=${TAG#v}
+          files=(appcast.xml "ECUDeck-$version.dmg")
+          for arch in amd64 arm64; do
+            rpm=x86_64; nsis=x64
+            if [[ "$arch" = arm64 ]]; then rpm=aarch64; nsis=arm64; fi
+            files+=("ecudeck-$version-linux-$arch.tar.gz" "ecudeck_${version}_$arch.deb" "ecudeck-$version.$rpm.rpm" "ECUDeck-$version-$nsis-setup.exe")
+          done
+          sha256sum "${files[@]}" | LC_ALL=C sort > ../actual
+          LC_ALL=C sort SHA256SUMS > ../expected
+          diff -u ../expected ../actual
