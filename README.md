@@ -12,6 +12,6 @@ ECUDeck is a desktop workbench for inspecting CAN frames, decoding signals with 
 
 ## Trace Correlation compatibility in ECUDeck 0.1.8
 
-The public EVSEDeck 0.7.0 release does not support Trace Correlation or TCEF. Two-way exchange was tested on macOS with a private EVSEDeck 0.8.0 QA build under the earlier feature name, AKStudio Connect.
+[EVSEDeck 0.8.0](https://github.com/evsedeck/releases/releases/tag/v0.8.0) includes Trace Correlation (TCEF v1) in Free. In EVSEDeck, export a completed charging session’s time window. Open it alongside the CAN recording in ECUDeck and confirm the clocks share a time base. Select a CAN frame and export its marker to review it in EVSEDeck. [Download EVSEDeck](https://evsedeck.com/download).
 
-After the rename, the original `window.json` and `can-marker.json` were checked against the current code and examples. TCEF still uses JSON version 1. The station window retained references 12 and 56. CAN marker #3 showed +2.500000001 s, shifted to +3.000000001 s with a +500 ms display offset, and returned to +2.500000001 s on reset. This follow-up checked file compatibility. The native two-app test was last run before the rename.
+Two-way exchange was tested on macOS with an EVSEDeck QA build. ECUDeck 0.1.8 on Windows and Ubuntu also opened the station window and exported CAN frame #3. EVSEDeck QA on macOS accepted both markers with distinct UUIDs and the original UTC timestamp intact. A +500 ms display adjustment moved the marker from +2.500000001 s to +3.000000001 s relative to the window start. Reset restored the original offset. This test covered EVSEDeck on macOS only.
